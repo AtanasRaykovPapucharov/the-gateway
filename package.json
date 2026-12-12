@@ -1,7 +1,7 @@
 {
   "name": "the-gateway",
   "version": "1.0.0",
-  "description": "The Gateway / Порталът — a 3D journey through portals",
+  "description": "The Gateway / Порталът - a 3D journey through portals",
   "productName": "The Gateway",
   "private": true,
   "type": "module",

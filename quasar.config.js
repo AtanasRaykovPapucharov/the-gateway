@@ -1,4 +1,4 @@
-// Quasar config — The Gateway / Порталът
+// Quasar config - The Gateway / Порталът
 import { defineConfig } from '#q-app'
 
 export default defineConfig(() => {

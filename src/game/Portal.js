@@ -55,7 +55,7 @@ export class Portal {
     this.inner.add(this.swirl)
     this.swirl.visible = false
 
-    // dormant shimmer — very subtle, only noticeable up close
+    // dormant shimmer - very subtle, only noticeable up close
     this.shimmer = makeParticles({ count: 26, area: 5, height: [0.2, 3.5], color: c2, size: 1.4, drift: [0, 0.5, 0], sway: 0.2, twinkle: 0.9 })
     this.group.add(this.shimmer)
 

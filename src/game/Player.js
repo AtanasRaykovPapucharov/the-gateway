@@ -355,7 +355,7 @@ export class Player {
     if (this.blinkT < 0) this.blinkT = 2.5 + Math.random() * 3
     this.eyes.forEach(e => { e.scale.y = blink ? 0.15 : 1 })
 
-    // arrival (materialize) — overshooting pop
+    // arrival (materialize) - overshooting pop
     if (this.appear < 1) {
       this.appear = Math.min(1, this.appear + dt * 1.6)
       const a = this.appear; const c = 1.7

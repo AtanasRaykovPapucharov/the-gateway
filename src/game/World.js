@@ -235,7 +235,7 @@ export class World {
       return { o, i, taken: false }
     })
 
-    // the Thorn Warden — a silent watcher
+    // the Thorn Warden - a silent watcher
     if (cfg.warden) this.#buildWarden(cfg.warden)
 
     // people who live here

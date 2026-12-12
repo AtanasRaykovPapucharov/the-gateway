@@ -1,4 +1,4 @@
-// Low-poly prop library — every prop is a merged, vertex-coloured geometry so it can be instanced.
+// Low-poly prop library - every prop is a merged, vertex-coloured geometry so it can be instanced.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
