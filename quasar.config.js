@@ -3,7 +3,7 @@ import { defineConfig } from '#q-app'
 
 export default defineConfig(() => {
   return {
-    boot: ['fonts', 'i18n'],
+    boot: ['gbh', 'fonts', 'i18n'],
     css: ['app.scss'],
     extras: ['material-icons'],
 
