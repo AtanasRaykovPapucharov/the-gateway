@@ -106,7 +106,17 @@ export default async function middleware(request) {
 }
 
 async function guard(request) {
-  if (process.env.GBH_GUARD_DISABLED === 'true') return next()
+  if (process.env.GBH_GUARD_DISABLED === 'true') {
+    // пазачът е изключен (Preview) – но пропускът от хъба пак не остава в адреса
+    const u = new URL(request.url)
+    if (isPageRequest(request) && (u.searchParams.has('gbh_token') || u.searchParams.has('gbh_api'))) {
+      u.searchParams.delete('gbh_token')
+      u.searchParams.delete('gbh_api')
+      const pub = envUrl('BOOK_PUBLIC_URL')
+      return new Response(null, { status: 302, headers: { Location: pub ? `${pub}${u.pathname}${u.search}` : u.toString(), 'Cache-Control': 'no-store' } })
+    }
+    return next()
+  }
 
   const slug = String(process.env.BOOK_SLUG || '').trim()
   const hub = envUrl('HUB_URL')
