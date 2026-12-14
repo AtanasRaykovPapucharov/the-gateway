@@ -1,10 +1,11 @@
 <template>
   <q-dialog v-model="open" transition-show="scale" transition-hide="fade">
-    <div class="panel glass">
-      <div class="head">
+    <div class="panel glass dlg">
+      <div class="head dlg-head">
         <h2 class="serif">{{ t('menu.worlds') }}</h2>
         <button class="icon-btn" :aria-label="t('dialog.close')" @click="open = false"><q-icon name="close" /></button>
       </div>
+      <div class="dlg-body">
       <div class="grid">
         <button v-for="(w, i) in worlds" :key="i" class="card" :class="{ locked: i > store.progress.unlocked }"
           :style="{ background: grads[i] }" :disabled="i > store.progress.unlocked" @click="go(i)" @mouseenter="hover">
@@ -19,6 +20,7 @@
             <template v-else-if="store.progress.current === i"><q-icon name="place" /> {{ t('menu.current') }}</template>
           </div>
         </button>
+      </div>
       </div>
     </div>
   </q-dialog>
@@ -44,8 +46,9 @@ function hover () { audio.sfx('hover') }
 </script>
 
 <style scoped lang="scss">
-.panel { width: min(760px, 95vw); max-height: 90vh; overflow: auto; padding: 22px 22px 24px; }
-.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; h2 { margin: 0; font-size: 34px; font-weight: 700; } }
+.panel { width: min(760px, 95vw); }
+.dlg-body { padding-bottom: 22px; }
+.head { display: flex; justify-content: space-between; align-items: center; h2 { margin: 0; font-size: 34px; font-weight: 700; } }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .card {
   position: relative; border: 1px solid rgba(255,255,255,.25); border-radius: 18px; min-height: 130px; padding: 14px; text-align: left; cursor: pointer;

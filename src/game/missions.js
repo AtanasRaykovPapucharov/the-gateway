@@ -146,6 +146,7 @@ export class CollectMission extends BaseMission {
     const r = Math.hypot(it.o.position.x - g.center[0], it.o.position.z - g.center[1])
     if (r > g.bounds - 4) { it.o.position.x *= (g.bounds - 4) / r; it.o.position.z *= (g.bounds - 4) / r }
     for (const c of g.colliders) {
+      if (c.seg) continue
       const dx = it.o.position.x - c.x; const dz = it.o.position.z - c.z; const dd = Math.hypot(dx, dz)
       if (dd < c.r + 0.6 && dd > 0) { it.o.position.x = c.x + dx / dd * (c.r + 0.6); it.o.position.z = c.z + dz / dd * (c.r + 0.6) }
     }

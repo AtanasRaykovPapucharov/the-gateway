@@ -25,9 +25,9 @@ const maktos = {
     fish: {},
     birds: { spots: [[10, 40], [-30, 20], [30, -20]], color: '#6a4a5a' }
   },
-  bounds: 92,
-  portal: { x: -78, z: 8, yaw: Math.PI / 2 },
-  lore: [{ x: 30, z: 72 }, { x: -18, z: -64 }],
+  bounds: 79,
+  portal: { x: -72, z: 7, yaw: Math.PI / 2 },
+  lore: [{ x: 28, z: 68 }, { x: -18, z: -64 }],
   palette: {
     sky: { top: '#4f74e0', horizon: '#ffd9a8', bottom: '#e0b884', sunDir: [0.55, 0.32, -0.6], sunColor: '#ffe8b0', sunSize: 0.8 },
     fog: '#f5d6ac', fogDensity: 0.0068,
@@ -114,7 +114,7 @@ const maktos = {
   mission (w, api) {
     return new CollectMission(w, {
       kind: 'shard', color: '#8fd8ff',
-      items: [{ x: -36, z: -44, y: 1.6 }, { x: -58, z: -58 }, { x: 42, z: -48 }, { x: 62, z: 54 }, { x: -60, z: 44 }],
+      items: [{ x: -36, z: -44, y: 1.6 }, { x: -54, z: -54 }, { x: 42, z: -48 }, { x: 56, z: 50 }, { x: -60, z: 44 }],
       home: new THREE.Vector3(-36, w.groundAt(-36, -44) + 15, -44)
     })
   },
@@ -295,7 +295,7 @@ const windhollow = {
     butterflies: { count: 14, colors: ['#ff9ac8', '#ffffff', '#ffd6ea', '#b8a0ff'], area: 75 },
     birds: { spots: [[-20, 55], [25, 30]], color: '#3a3a5a' }
   },
-  bounds: 90,
+  bounds: 80,
   killY: -14,
   portal: { x: -74, z: -8, yaw: Math.PI / 2 },
   lore: [{ x: 8, z: -2, y: 1.6 }, { x: 70, z: 6 }],
@@ -446,7 +446,7 @@ const sylvaris = {
   fauna: {
     butterflies: { count: 18, glow: true, colors: ['#7affc8', '#ff8ae0', '#c8a0ff', '#d8ff6a'], area: 75, minH: 1.2 }
   },
-  bounds: 90,
+  bounds: 81,
   portal: { x: -41, z: 37, yaw: -0.8 },
   lore: [{ x: -72, z: -4 }, { x: 40, z: 64 }],
   warden: { x: 62, z: -56 },
@@ -537,9 +537,9 @@ const ashkara = {
   fauna: {
     birds: { spots: [[-20, 40], [30, 10]], color: '#7a3a2a', belly: '#f0c8a0' }
   },
-  bounds: 90,
-  portal: { x: 66, z: -44, yaw: -0.5 },
-  lore: [{ x: -78, z: -8 }, { x: 12, z: -74 }],
+  bounds: 77,
+  portal: { x: 60, z: -40, yaw: -0.5 },
+  lore: [{ x: -70, z: -8 }, { x: 12, z: -70 }],
   warden: { x: 74, z: 52 },
   palette: {
     sky: { top: '#5a3a9a', horizon: '#ffa860', bottom: '#d86a4a', sunDir: [0.75, 0.12, -0.4], sunColor: '#ffb070', sunSize: 4 },
@@ -656,14 +656,14 @@ const candora = {
   ambience: 'snow',
   ground: 'snow',
   night: true,
-  start: { x: 0, z: 80, yaw: 0 },
-  npcs: [{ id: 'lira', x: -4, z: 74, leaveAfterIntro: true }],
+  start: { x: 0, z: 74, yaw: 0 },
+  npcs: [{ id: 'lira', x: -4, z: 68, leaveAfterIntro: true }],
   fauna: {
     birds: { spots: [[-25, 70], [30, 65]], color: '#e8eef8', belly: '#ffffff' }
   },
-  bounds: 90,
-  portal: { x: 8, z: -78, yaw: 0 },
-  lore: [{ x: -70, z: -30 }, { x: 60, z: -55 }],
+  bounds: 79,
+  portal: { x: 8, z: -72, yaw: 0 },
+  lore: [{ x: -68, z: -28 }, { x: 54, z: -50 }],
   warden: { x: -40, z: -64 },
   palette: {
     sky: { top: '#070c2a', horizon: '#33407a', bottom: '#0a0f22', sunDir: [-0.3, 0.45, -0.8], sunColor: '#dfe8ff', sunSize: 6 },
@@ -700,10 +700,8 @@ const candora = {
       if (gate) continue
       const x = Math.cos(a) * WALL_R; const z = Math.sin(a) * WALL_R
       segs.push({ x, z, ry: -a + Math.PI / 2, s: 1 })
-      for (let k = -1; k <= 1; k++) {
-        const ta = a + k * 0.07
-        w.addCollider(Math.cos(ta) * WALL_R, Math.sin(ta) * WALL_R, 1.9)
-      }
+      const h = Math.PI / n + 0.01
+      w.addWall(Math.cos(a - h) * WALL_R, Math.sin(a - h) * WALL_R, Math.cos(a + h) * WALL_R, Math.sin(a + h) * WALL_R, 1.1)
     }
     w.instance(segGeo, w.mats.std, segs)
     // gate towers

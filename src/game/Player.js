@@ -147,6 +147,8 @@ export class Player {
   }
 
   respawn (world) {
+    const g = world.groundAt(this.lastSafe.x, this.lastSafe.z)
+    if (!Number.isFinite(g) || g < world.killY + 3) this.lastSafe.set(world.cfg.start.x, 0, world.cfg.start.z)
     this.spawn(this.lastSafe.x, this.lastSafe.z, world, this.yaw)
     this.materialize()
   }
@@ -184,10 +186,36 @@ export class Player {
       const slope = (newG - curG) / stepLen
       if (slope > 2.2) { stepX = 0; stepZ = 0 } else if (slope > 0.7) { const k = 1 / (1 + (slope - 0.7) * 0.9); stepX *= k; stepZ *= k }
     }
+    // ledge guard: never walk off into the void by accident (jumping is still allowed)
+    if (this.grounded && !inp.jump && Number.isFinite(curG)) {
+      const voidAt = (x, z) => !Number.isFinite(world.groundAt(x, z)) || world.groundAt(x, z) < world.killY + 2
+      const lookX = this.pos.x + stepX * 4; const lookZ = this.pos.z + stepZ * 4
+      if (voidAt(lookX, lookZ) || voidAt(this.pos.x + stepX, this.pos.z + stepZ)) {
+        const okX = !voidAt(this.pos.x + stepX * 4, this.pos.z)
+        const okZ = !voidAt(this.pos.x, this.pos.z + stepZ * 4)
+        if (okX && Math.abs(stepX) >= Math.abs(stepZ)) stepZ = 0
+        else if (okZ) stepX = 0
+        else if (okX) stepZ = 0
+        else { stepX = 0; stepZ = 0 }
+      }
+    }
     this.pos.x += stepX; this.pos.z += stepZ
 
     // colliders
     for (const c of world.colliders) {
+      if (c.seg) {
+        // capsule collider (walls): push out from the closest point on the segment
+        const abx = c.bx - c.ax; const abz = c.bz - c.az
+        let t = ((this.pos.x - c.ax) * abx + (this.pos.z - c.az) * abz) / (abx * abx + abz * abz)
+        t = Math.max(0, Math.min(1, t))
+        const qx = c.ax + abx * t; const qz = c.az + abz * t
+        const ex = this.pos.x - qx; const ez = this.pos.z - qz
+        const rr = c.r + 0.45; const d = Math.hypot(ex, ez)
+        if (d < rr) {
+          if (d > 0.0001) { this.pos.x = qx + ex / d * rr; this.pos.z = qz + ez / d * rr } else { this.pos.x = qx + abz / Math.hypot(abx, abz) * rr; this.pos.z = qz - abx / Math.hypot(abx, abz) * rr }
+        }
+        continue
+      }
       const dx = this.pos.x - c.x; const dz = this.pos.z - c.z
       const rr = c.r + 0.45
       if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue
@@ -201,7 +229,7 @@ export class Player {
       const k = world.bounds / r
       this.pos.x = world.center[0] + (this.pos.x - world.center[0]) * k
       this.pos.z = world.center[1] + (this.pos.z - world.center[1]) * k
-      world.onBoundary?.()
+      world.onBoundary?.(this.pos)
     }
 
     // vertical
@@ -237,7 +265,7 @@ export class Player {
 
     // safe point tracking
     this.safeTimer += dt
-    if (this.safeTimer > 0.6 && this.grounded && !this.swimming && Number.isFinite(ground)) {
+    if (this.safeTimer > 0.6 && this.grounded && !this.swimming && Number.isFinite(ground) && r < world.bounds - 1.5) {
       this.safeTimer = 0
       this.lastSafe.copy(this.pos)
     }

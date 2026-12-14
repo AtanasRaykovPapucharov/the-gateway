@@ -394,6 +394,46 @@ export class AudioEngine {
     }
   }
 
+  /** A single "fairy-tale voice" syllable: a pitched tone shaped by two vowel formants */
+  babble (prof, ch = 'a') {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    try {
+      const VOW = { a: [800, 1250], e: [520, 1850], i: [320, 2300], o: [520, 900], u: [360, 780], y: [400, 1600] }
+      const map = { а: 'a', я: 'a', е: 'e', э: 'e', и: 'i', й: 'i', ы: 'y', о: 'o', ё: 'o', у: 'u', ю: 'u', ъ: 'y', ь: 'i' }
+      const c = String(ch).toLowerCase()
+      const v = VOW[map[c] || c] || this._lastVowel || VOW.a
+      if (VOW[map[c] || c]) this._lastVowel = v
+      const t = ctx.currentTime
+      const dur = 0.085 / (prof.speed || 1)
+      const f0 = prof.base * Math.pow(2, ((Math.random() * 5 - 1.5) | 0) / 12)
+      const o = ctx.createOscillator(); o.type = prof.wave || 'triangle'
+      o.frequency.setValueAtTime(f0 * 1.04, t)
+      o.frequency.exponentialRampToValueAtTime(f0 * (0.92 + Math.random() * 0.12), t + dur)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.09, t + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      const mix = ctx.createGain(); mix.gain.value = 1
+      const b = prof.bright || 1
+      v.forEach((f, i) => {
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * b; bp.Q.value = i ? 7 : 5
+        const fg = ctx.createGain(); fg.gain.value = i ? 0.7 : 1.1
+        o.connect(bp).connect(fg).connect(mix)
+      })
+      const dry = ctx.createGain(); dry.gain.value = 0.25
+      o.connect(dry).connect(mix)
+      if (prof.breathy) {
+        const n = ctx.createBufferSource(); n.buffer = this.noiseBuf
+        const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = v[1] * b; hp.Q.value = 3
+        const ng = ctx.createGain(); ng.gain.value = 0.25
+        n.connect(hp).connect(ng).connect(mix); n.start(t, Math.random()); n.stop(t + dur)
+      }
+      mix.connect(g).connect(this.sfxBus)
+      o.start(t); o.stop(t + dur + 0.02)
+    } catch (e) { /* never break the game */ }
+  }
+
   dispose () {
     clearInterval(this.timer); clearInterval(this.ambTimer)
     this.ctx?.close()

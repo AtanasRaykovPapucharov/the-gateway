@@ -26,10 +26,13 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { audio } from '@/game/audio/AudioEngine'
+import { voice } from '@/game/audio/Voice'
+import { useGameStore } from '@/stores/game'
 
 const props = defineProps({ lines: { type: Array, default: null } })
 const emit = defineEmits(['done', 'line'])
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const store = useGameStore()
 
 const SPEAKERS = {
   narrator: { icon: 'auto_stories', color: '#ffe7b0' },
@@ -52,13 +55,26 @@ const color = computed(() => SPEAKERS[cur.value.s]?.color || '#fff')
 const shown = computed(() => cur.value.t.slice(0, chars.value))
 const typing = computed(() => chars.value < cur.value.t.length)
 
+let letters = 0
 function startTyping () {
   clearInterval(timer)
   chars.value = 0
+  letters = 0
+  voice.setMode(store.settings.voice)
+  const speaker = cur.value.s
+  const spoken = voice.speak(cur.value.t, speaker, locale.value)
+  const babble = !spoken && voice.babbling(locale.value)
   timer = setInterval(() => {
-    chars.value += 2
-    if (chars.value % 6 === 0) audio.sfx('type')
-    if (chars.value >= cur.value.t.length) { chars.value = cur.value.t.length; clearInterval(timer) }
+    const from = chars.value
+    chars.value = Math.min(cur.value.t.length, chars.value + 2)
+    for (let i = from; i < chars.value; i++) {
+      const ch = cur.value.t[i]
+      if (!/[\p{L}]/u.test(ch)) continue
+      letters++
+      if (babble && letters % 3 === 1) voice.blip(speaker, ch)
+    }
+    if (!spoken && !babble && chars.value % 6 === 0) audio.sfx('type')
+    if (chars.value >= cur.value.t.length) clearInterval(timer)
   }, 28)
 }
 
@@ -68,7 +84,7 @@ function advance () {
   audio.sfx('click')
   if (idx.value < props.lines.length - 1) { idx.value++; startTyping() } else finish()
 }
-function finish () { clearInterval(timer); emit('done') }
+function finish () { clearInterval(timer); voice.stop(); emit('done') }
 
 watch(() => props.lines, (l) => { if (l && l.length) { idx.value = 0; audio.sfx('open'); startTyping() } }, { immediate: true })
 watch(() => props.lines && cur.value.s, (s) => { if (s) emit('line', s) }, { immediate: true })
@@ -79,7 +95,7 @@ function onKey (e) {
   if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish() }
 }
 onMounted(() => window.addEventListener('keydown', onKey, true))
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer) })
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); voice.stop() })
 </script>
 
 <style scoped lang="scss">

@@ -60,6 +60,7 @@ export class World {
   }
 
   addCollider (x, z, r, top) { this.colliders.push({ x, z, r, top }) }
+  addWall (ax, az, bx, bz, r) { this.colliders.push({ seg: true, ax, az, bx, bz, r }) }
   exclude (x, z, r = 5) { this.exclusions.push([x, z, r]) }
   isFree (x, z) { return !this.exclusions.some(([ex, ez, r]) => dist2(x, z, ex, ez) < r) }
   onUpdate (fn) { this.updaters.push(fn) }

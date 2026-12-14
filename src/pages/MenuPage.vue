@@ -4,8 +4,8 @@
     <div class="vignette" />
 
     <div class="top">
-      <button class="icon-btn" :aria-label="t('menu.about')" @click.stop="open('info')"><q-icon name="info" /></button>
-      <button class="icon-btn" :aria-label="muted ? 'unmute' : 'mute'" @click.stop="toggleMute"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
+      <button class="icon-btn" :aria-label="t('controls.title')" @click.stop="open('controls')"><q-icon name="sports_esports" /></button>
+      <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" @click.stop="wake(); toggleMute()"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
       <LangSwitch />
     </div>
 
@@ -34,6 +34,7 @@
     <CodexDialog v-model="dlg.codex" />
     <WorldsDialog v-model="dlg.worlds" @pick="play" />
     <InfoDialog v-model="dlg.info" />
+    <ControlsDialog v-model="dlg.controls" />
   </div>
 </template>
 
@@ -46,18 +47,20 @@ import { useGameStore } from '@/stores/game'
 import { MenuScene } from '@/game/MenuScene'
 import { audio } from '@/game/audio/AudioEngine'
 import LangSwitch from '@/components/LangSwitch.vue'
+import { useMute } from '@/composables/useMute'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import CodexDialog from '@/components/CodexDialog.vue'
 import WorldsDialog from '@/components/WorldsDialog.vue'
 import InfoDialog from '@/components/InfoDialog.vue'
+import ControlsDialog from '@/components/ControlsDialog.vue'
 
 const { t, tm, rt, locale } = useI18n()
 const $q = useQuasar()
 const router = useRouter()
 const store = useGameStore()
 const canvas = ref(null)
-const dlg = reactive({ settings: false, codex: false, worlds: false, info: false })
-const muted = ref(store.settings.master === 0)
+const dlg = reactive({ settings: false, codex: false, worlds: false, info: false, controls: false })
+const { muted, toggle: toggleMute } = useMute()
 let scene = null
 
 const currentName = computed(() => rt(tm('worlds')[store.progress.current].name))
@@ -70,14 +73,6 @@ function wake () {
 }
 function hover () { audio.sfx('hover') }
 function open (k) { wake(); audio.sfx('click'); dlg[k] = true }
-function toggleMute () {
-  wake()
-  muted.value = !muted.value
-  const v = muted.value ? 0 : (store.settings.master || 0.8)
-  if (!muted.value && store.settings.master === 0) store.setSetting('master', 0.8)
-  else if (muted.value) store.setSetting('master', 0)
-  audio.setVolumes({ master: v })
-}
 function play (i) { wake(); audio.sfx('click'); router.push({ name: 'play', params: { world: i } }) }
 function cont () { play(store.progress.current) }
 function newGame () {

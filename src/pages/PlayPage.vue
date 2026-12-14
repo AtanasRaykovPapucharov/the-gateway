@@ -2,7 +2,7 @@
   <div class="play" :class="{ touch }">
     <canvas ref="canvas" class="view" tabindex="0" />
 
-    <HudOverlay v-if="ready" :show-controls="showControls" :touch="touch" @pause="openPause" @codex="openCodex" />
+    <HudOverlay v-if="ready" :show-controls="showControls" :touch="touch" @pause="openPause" @codex="openCodex" @controls="openControls" />
     <TouchControls v-if="touch && ready" @stick="(x, y) => game?.input.setJoystick(x, y)" @jump="game?.input.pressJump()" />
 
     <!-- world title card -->
@@ -45,7 +45,7 @@
           <button class="g-btn primary" @click="closePause"><q-icon name="play_arrow" /> {{ t('pause.resume') }}</button>
           <button class="g-btn" @click="openCodex"><q-icon name="auto_stories" /> {{ t('menu.codex') }}</button>
           <button class="g-btn" @click="settingsOpen = true"><q-icon name="tune" /> {{ t('menu.settings') }}</button>
-          <button class="g-btn" @click="infoOpen = true"><q-icon name="info" /> {{ t('menu.about') }}</button>
+          <button class="g-btn" @click="openControls"><q-icon name="sports_esports" /> {{ t('controls.title') }}</button>
           <button class="g-btn" @click="unstuck"><q-icon name="my_location" /> {{ t('pause.unstuck') }}</button>
           <button class="g-btn" @click="restartWorld"><q-icon name="restart_alt" /> {{ t('pause.restart') }}</button>
           <button class="g-btn ghost" @click="toMenu"><q-icon name="home" /> {{ t('pause.menu') }}</button>
@@ -64,7 +64,7 @@
     <div v-for="f in flyers" :key="f.id" class="flyer" :class="f.kind" :style="{ '--fc': f.color }"><q-icon name="auto_awesome" /></div>
     <SettingsDialog v-model="settingsOpen" in-game />
     <CodexDialog v-model="codexOpen" />
-    <InfoDialog v-model="infoOpen" />
+    <ControlsDialog v-model="controlsOpen" />
     <WorldsDialog v-model="worldsOpen" @pick="pickWorld" />
     <EndingScreen v-if="ending" @again="worldsOpen = true" @menu="toMenu" />
   </div>
@@ -79,6 +79,7 @@ import { useGameStore, WORLD_COUNT } from '@/stores/game'
 import { Game } from '@/game/Game'
 import { WORLDS } from '@/game/worlds/index'
 import { audio } from '@/game/audio/AudioEngine'
+import { voice } from '@/game/audio/Voice'
 import { WORLD_COLORS } from '@/game/worlds/colors'
 import HudOverlay from '@/components/HudOverlay.vue'
 import TouchControls from '@/components/TouchControls.vue'
@@ -87,9 +88,9 @@ import SettingsDialog from '@/components/SettingsDialog.vue'
 import CodexDialog from '@/components/CodexDialog.vue'
 import WorldsDialog from '@/components/WorldsDialog.vue'
 import EndingScreen from '@/components/EndingScreen.vue'
-import InfoDialog from '@/components/InfoDialog.vue'
+import ControlsDialog from '@/components/ControlsDialog.vue'
 
-const { t, tm, rt } = useI18n()
+const { t, tm, rt, locale } = useI18n()
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
@@ -111,7 +112,7 @@ const lore = ref(null)
 const paused = ref(false)
 const settingsOpen = ref(false)
 const codexOpen = ref(false)
-const infoOpen = ref(false)
+const controlsOpen = ref(false)
 const worldsOpen = ref(false)
 const ending = ref(false)
 const showControls = ref(false)
@@ -144,7 +145,7 @@ function sync () {
 }
 watch(settingsOpen, v => v ? block('settings') : unblock('settings'))
 watch(codexOpen, v => v ? block('codex') : unblock('codex'))
-watch(infoOpen, v => v ? block('info') : unblock('info'))
+watch(controlsOpen, v => v ? block('controls') : unblock('controls'))
 watch(worldsOpen, v => v ? block('worlds') : unblock('worlds'))
 
 // ---------------------------------------------------------- story helpers
@@ -268,6 +269,8 @@ function wire () {
     const l = tm('worlds')[world].lore[index]
     lore.value = { title: rt(l.title), text: rt(l.text) }
     block('lore')
+    voice.setMode(store.settings.voice)
+    voice.speak(lore.value.title + '. ' + lore.value.text, 'narrator', locale.value)
   })
   game.on('toast', ({ key }) => toast(t(key)))
   game.on('caught', () => {
@@ -277,10 +280,11 @@ function wire () {
   game.on('echo', ({ index }) => toast(rt(tm('echoes')[index]), 5200))
 }
 
-function closeLore () { lore.value = null; unblock('lore') }
+function closeLore () { voice.stop(); lore.value = null; unblock('lore') }
 function openPause () { if (story.value || ending.value) return; audio.sfx('click'); paused.value = true; block('pause') }
 function closePause () { audio.sfx('click'); paused.value = false; unblock('pause') }
 function openCodex () { audio.sfx('click'); codexOpen.value = true }
+function openControls () { audio.sfx('click'); controlsOpen.value = true }
 function unstuck () { game.returnToSafety(); closePause() }
 function restartWorld () {
   $q.dialog({ message: t('pause.restartConfirm'), cancel: t('menu.cancel'), ok: { label: t('pause.restart'), color: 'primary', flat: true }, dark: true })
@@ -299,7 +303,7 @@ function onKey (e) {
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (story.value) return
     if (lore.value) { closeLore(); return }
-    if (settingsOpen.value || codexOpen.value || infoOpen.value) return
+    if (settingsOpen.value || codexOpen.value || controlsOpen.value) return
     if (paused.value) closePause(); else openPause()
   }
 }
@@ -333,6 +337,7 @@ onBeforeUnmount(() => {
   clearInterval(timeTimer)
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('pointerdown', unlockAudio)
+  voice.stop()
   game?.dispose()
   game = null
   store.save()

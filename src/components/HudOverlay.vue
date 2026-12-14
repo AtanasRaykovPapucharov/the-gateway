@@ -14,6 +14,9 @@
 
     <!-- top-right buttons -->
     <div class="tr">
+      <LangSwitch class="hud-lang" />
+      <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" @click="toggleMute"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
+      <button class="icon-btn" :aria-label="t('controls.title')" @click="$emit('controls')"><q-icon name="sports_esports" /></button>
       <button class="icon-btn" :aria-label="t('hud.lore')" @click="$emit('codex')">
         <q-icon name="auto_stories" />
         <span class="lore-count" :class="{ bump: loreBump }">{{ loreHere }}/2</span>
@@ -49,12 +52,15 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGameStore } from '@/stores/game'
 import { WORLD_COLORS } from '@/game/worlds/colors'
+import LangSwitch from './LangSwitch.vue'
+import { useMute } from '@/composables/useMute'
 
 const props = defineProps({ showControls: Boolean, touch: Boolean })
-defineEmits(['pause', 'codex'])
+defineEmits(['pause', 'codex', 'controls'])
 void props
 const { t, tm, rt } = useI18n()
 const store = useGameStore()
+const { muted, toggle: toggleMute } = useMute()
 const hud = computed(() => store.hud)
 const color = computed(() => WORLD_COLORS[hud.value.world])
 const worldName = computed(() => rt(tm('worlds')[hud.value.world].name))
@@ -106,6 +112,15 @@ const resLabel = computed(() => {
 .objective .obj span { display: inline-block; }
 .tr { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; display: flex; gap: 8px; pointer-events: auto; }
 .tr .icon-btn { position: relative; }
+.tr { align-items: center; }
+/* phones: smaller buttons in one row, objective panel drops below them */
+@media (max-width: 640px) {
+  .tr { gap: 6px; right: 10px; }
+  .tr .icon-btn { width: 40px; height: 40px; }
+  .hud-lang :deep(button) { padding: 6px 10px; font-size: 12px; }
+  .objective { top: calc(64px + env(safe-area-inset-top)); left: 10px; max-width: calc(100vw - 20px); }
+}
+@media (max-width: 360px) { .tr .icon-btn { width: 36px; height: 36px; } }
 .lore-count { position: absolute; bottom: -6px; right: -6px; font-size: 10px; font-weight: 800; background: var(--gold); color: #2a1440; border-radius: 999px; padding: 1px 5px; }
 .resonance { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
   background: rgba(16, 9, 40, .55); border: 1px solid var(--edge); border-radius: 999px; padding: 8px 18px 8px 10px; backdrop-filter: blur(10px); }

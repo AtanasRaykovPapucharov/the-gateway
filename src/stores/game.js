@@ -7,7 +7,7 @@ export const LORE_PER_WORLD = 2
 function defaults () {
   return {
     locale: null,
-    settings: { master: 0.8, music: 0.6, sfx: 0.8, quality: 'medium', guide: true, sensitivity: 1 },
+    settings: { master: 0.8, music: 0.6, sfx: 0.8, quality: 'medium', guide: true, sensitivity: 1, voice: 'speech' },
     progress: { unlocked: 0, current: 0, completed: [], lore: {}, introSeen: [], prologueSeen: false, finished: false, playTime: 0, started: false }
   }
 }

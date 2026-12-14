@@ -1,14 +1,14 @@
 <template>
   <q-dialog v-model="open" transition-show="scale" transition-hide="fade">
-    <div class="panel glass">
-      <div class="head">
+    <div class="panel glass dlg">
+      <div class="head dlg-head">
         <div>
           <h2 class="serif">{{ t('codex.title') }}</h2>
           <div class="sub">{{ t('codex.found', { n: store.loreCount, total: store.loreTotal }) }}</div>
         </div>
         <button class="icon-btn" :aria-label="t('dialog.close')" @click="open = false"><q-icon name="close" /></button>
       </div>
-      <div class="list">
+      <div class="list dlg-body">
         <section v-for="(w, i) in worlds" :key="i" class="world" :style="{ '--c': colors[i] }">
           <template v-if="i <= store.progress.unlocked">
             <h3 class="serif">{{ w.name }} <small>· {{ w.subtitle }}</small></h3>
@@ -47,10 +47,10 @@ const has = (w, k) => (store.progress.lore[w] || []).includes(k)
 </script>
 
 <style scoped lang="scss">
-.panel { width: min(640px, 94vw); max-height: 88vh; display: flex; flex-direction: column; padding: 22px 0 10px; }
-.head { display: flex; justify-content: space-between; align-items: flex-start; padding: 0 24px 12px;
+.panel { width: min(640px, 94vw); }
+.head { display: flex; justify-content: space-between; align-items: flex-start;
   h2 { margin: 0; font-size: 34px; line-height: 1; font-weight: 700; } .sub { color: var(--ink-dim); font-size: 13px; margin-top: 6px; } }
-.list { overflow: auto; padding: 0 24px 12px; }
+.list { padding-top: 0; }
 .world { border-left: 3px solid var(--c); padding: 6px 0 6px 14px; margin: 14px 0;
   h3 { margin: 0 0 6px; font-size: 22px; font-weight: 700; color: var(--c); line-height: 1.2; small { color: var(--ink-dim); font-weight: 500; font-size: 15px; } } }
 .entry { display: flex; gap: 12px; padding: 8px 0; align-items: flex-start;

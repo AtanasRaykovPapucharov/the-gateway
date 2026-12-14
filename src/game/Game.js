@@ -162,6 +162,9 @@ export class Game extends Emitter {
     const cfg = WORLDS[index]
     this.index = index
     this.world = new World(this, cfg, index, this.quality, { introSeen })
+    this.world.onBoundary = (p) => this.#edge(p)
+    this.edgeT = 0
+    this.edgeToast = false
     this.portalCine = 0
     this.nearNpc = null
     this.scene.add(this.world.root)
@@ -256,6 +259,18 @@ export class Game extends Emitter {
         this.audio?.sfx('echo', 2)
       }
     }
+  }
+
+  /** the edge of the world shimmers when you lean against it */
+  #edge (p) {
+    if (this.time - this.edgeT < 0.18) return
+    this.edgeT = this.time
+    const c = this.world.center
+    const out = new THREE.Vector3(p.x - c[0], 0, p.z - c[1]).normalize()
+    const side = new THREE.Vector3(-out.z, 0, out.x).multiplyScalar((Math.random() - 0.5) * 3)
+    const at = new THREE.Vector3(p.x + out.x * 0.9 + side.x, p.y + 0.4 + Math.random() * 1.6, p.z + out.z * 0.9 + side.z)
+    this.bursts.spawn(at, this.world.cfg.palette.portal[1], { count: 6, speed: 0.8, up: 1.5, life: 0.9, size: 0.45, gravity: 0.5 })
+    if (!this.edgeToast) { this.edgeToast = true; this.emit('toast', { key: 'toast.edge' }); this.audio?.sfx('hover') }
   }
 
   #portalLogic (dt) {
@@ -468,7 +483,7 @@ export class Game extends Emitter {
     const n = this.world?.npcs[id]
     if (!n || !n.group.visible) return
     n.vanish()
-    this.world.colliders = this.world.colliders.filter(c => !(Math.abs(c.x - n.home.x) < 0.01 && Math.abs(c.z - n.home.z) < 0.01))
+    this.world.colliders = this.world.colliders.filter(c => c.seg || !(Math.abs(c.x - n.home.x) < 0.01 && Math.abs(c.z - n.home.z) < 0.01))
     this.bursts.spawn(n.headPos, '#ffd0f0', { count: 60, speed: 4, up: 3 })
     this.audio?.sfx('echo', 4)
   }
