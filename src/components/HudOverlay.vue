@@ -13,15 +13,15 @@
     </div>
 
     <!-- top-right buttons -->
-    <div class="tr">
-      <LangSwitch class="hud-lang" />
-      <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" @click="toggleMute"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
-      <button class="icon-btn" :aria-label="t('controls.title')" @click="$emit('controls')"><q-icon name="sports_esports" /></button>
-      <button class="icon-btn" :aria-label="t('hud.lore')" @click="$emit('codex')">
+    <div class="tr" @click.capture="e => e.target.closest('button')?.blur()">
+      <button class="icon-btn" :aria-label="t('codex.title')" :title="t('codex.title')" @click="$emit('codex')">
         <q-icon name="auto_stories" />
         <span class="lore-count" :class="{ bump: loreBump }">{{ loreHere }}/2</span>
       </button>
-      <button class="icon-btn" :aria-label="t('pause.title')" @click="$emit('pause')"><q-icon name="pause" /></button>
+      <button class="icon-btn" :aria-label="t('controls.title')" :title="t('controls.title')" @click="$emit('controls')"><q-icon name="sports_esports" /></button>
+      <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" :title="t(muted ? 'hud.unmute' : 'hud.mute')" @click="toggleMute"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
+      <button class="icon-btn" :class="{ active: pausedNow }" :aria-label="t('pause.title')" :title="t('pause.title')" @click="$emit('pause')"><q-icon :name="pausedNow ? 'play_arrow' : 'pause'" /></button>
+      <button class="icon-btn" :aria-label="t('menu.settings')" :title="t('menu.settings')" @click="$emit('settings')"><q-icon name="tune" /></button>
     </div>
 
     <!-- resonance -->
@@ -40,10 +40,6 @@
       </div>
     </Transition>
 
-    <!-- controls hint -->
-    <Transition name="fade">
-      <div v-if="showControls" class="controls glass">{{ touch ? t('hud.controlsTouch') : t('hud.controlsDesktop') }}</div>
-    </Transition>
   </div>
 </template>
 
@@ -52,11 +48,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGameStore } from '@/stores/game'
 import { WORLD_COLORS } from '@/game/worlds/colors'
-import LangSwitch from './LangSwitch.vue'
 import { useMute } from '@/composables/useMute'
 
-const props = defineProps({ showControls: Boolean, touch: Boolean })
-defineEmits(['pause', 'codex', 'controls'])
+const props = defineProps({ touch: Boolean, pausedNow: Boolean })
+defineEmits(['pause', 'codex', 'controls', 'settings'])
 void props
 const { t, tm, rt } = useI18n()
 const store = useGameStore()
@@ -96,7 +91,7 @@ const resLabel = computed(() => {
 </script>
 
 <style scoped lang="scss">
-.hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; font-family: var(--sans); }
+.hud { position: absolute; inset: 0; pointer-events: none; z-index: 3100; font-family: var(--sans); }
 .objective { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; padding: 10px 16px 12px; max-width: min(420px, 62vw); border-radius: 16px;
   border-color: color-mix(in srgb, var(--wc) 40%, transparent);
   .wname { font-size: 20px; font-weight: 700; color: var(--wc); line-height: 1.1; }
@@ -112,12 +107,12 @@ const resLabel = computed(() => {
 .objective .obj span { display: inline-block; }
 .tr { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; display: flex; gap: 8px; pointer-events: auto; }
 .tr .icon-btn { position: relative; }
+.tr .icon-btn.active { background: linear-gradient(135deg, #ffcf6a, #ff8fc8); color: #2a1440; border-color: transparent; }
 .tr { align-items: center; }
 /* phones: smaller buttons in one row, objective panel drops below them */
 @media (max-width: 640px) {
   .tr { gap: 6px; right: 10px; }
   .tr .icon-btn { width: 40px; height: 40px; }
-  .hud-lang :deep(button) { padding: 6px 10px; font-size: 12px; }
   .objective { top: calc(64px + env(safe-area-inset-top)); left: 10px; max-width: calc(100vw - 20px); }
 }
 @media (max-width: 360px) { .tr .icon-btn { width: 36px; height: 36px; } }
@@ -132,6 +127,4 @@ const resLabel = computed(() => {
 .rlabel { .rt { font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; color: var(--ink-dim); font-weight: 800; }
   .rv { font-size: 19px; font-weight: 700; line-height: 1.1; }
   .bar { width: 120px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; .fill { height: 100%; transition: width .3s; } } }
-.controls { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 10px 18px; font-size: 13px; font-weight: 600; color: var(--ink-dim); text-align: center; width: max-content; max-width: 92vw; border-radius: 999px; }
-@media (pointer: coarse) { .controls { bottom: 190px; border-radius: 16px; } }
 </style>

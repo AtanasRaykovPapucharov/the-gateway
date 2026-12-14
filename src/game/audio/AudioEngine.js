@@ -394,45 +394,95 @@ export class AudioEngine {
     }
   }
 
-  /** A single "fairy-tale voice" syllable: a pitched tone shaped by two vowel formants */
-  babble (prof, ch = 'a') {
+  /**
+   * A sung "fairy-tale voice" syllable. Syllables walk along a pentatonic scale around the
+   * character's own note, with a gliding attack, soft vibrato, a sparkly octave and the
+   * vowel colour of the letter being typed.
+   */
+  babble (prof, ch = 'a', vol = 1) {
     const ctx = this.ctx
     if (!ctx || ctx.state !== 'running') return
     try {
       const VOW = { a: [800, 1250], e: [520, 1850], i: [320, 2300], o: [520, 900], u: [360, 780], y: [400, 1600] }
       const map = { а: 'a', я: 'a', е: 'e', э: 'e', и: 'i', й: 'i', ы: 'y', о: 'o', ё: 'o', у: 'u', ю: 'u', ъ: 'y', ь: 'i' }
       const c = String(ch).toLowerCase()
-      const v = VOW[map[c] || c] || this._lastVowel || VOW.a
-      if (VOW[map[c] || c]) this._lastVowel = v
-      const t = ctx.currentTime
-      const dur = 0.085 / (prof.speed || 1)
-      const f0 = prof.base * Math.pow(2, ((Math.random() * 5 - 1.5) | 0) / 12)
-      const o = ctx.createOscillator(); o.type = prof.wave || 'triangle'
-      o.frequency.setValueAtTime(f0 * 1.04, t)
-      o.frequency.exponentialRampToValueAtTime(f0 * (0.92 + Math.random() * 0.12), t + dur)
-      const g = ctx.createGain()
-      g.gain.setValueAtTime(0.0001, t)
-      g.gain.exponentialRampToValueAtTime(0.09, t + 0.012)
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-      const mix = ctx.createGain(); mix.gain.value = 1
-      const b = prof.bright || 1
-      v.forEach((f, i) => {
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * b; bp.Q.value = i ? 7 : 5
-        const fg = ctx.createGain(); fg.gain.value = i ? 0.7 : 1.1
-        o.connect(bp).connect(fg).connect(mix)
-      })
-      const dry = ctx.createGain(); dry.gain.value = 0.25
-      o.connect(dry).connect(mix)
-      if (prof.breathy) {
-        const n = ctx.createBufferSource(); n.buffer = this.noiseBuf
-        const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = v[1] * b; hp.Q.value = 3
-        const ng = ctx.createGain(); ng.gain.value = 0.25
-        n.connect(hp).connect(ng).connect(mix); n.start(t, Math.random()); n.stop(t + dur)
-      }
-      mix.connect(g).connect(this.sfxBus)
-      o.start(t); o.stop(t + dur + 0.02)
+      const key = map[c] || c
+      const v = VOW[key] || this._lastVowel || VOW.a
+      if (VOW[key]) this._lastVowel = v
+      const scale = prof.scale || [0, 2, 4, 7, 9, 12, 14]
+      // gentle melodic walk, mostly steps, sometimes a leap
+      const r = Math.random()
+      this._bIdx = Math.max(0, Math.min(scale.length - 1, (this._bIdx ?? 2) + (r < 0.4 ? 1 : r < 0.8 ? -1 : (r < 0.9 ? 2 : -2))))
+      const f = prof.base * Math.pow(2, scale[this._bIdx] / 12)
+      this.#voiceNote(prof, f, 0.13 / (prof.speed || 1), vol, v)
     } catch (e) { /* never break the game */ }
   }
+
+  /** end of a sentence: a little sung cadence (falls for ".", rises for "?", leaps for "!") */
+  cadence (prof, kind = '.', vol = 1) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    try {
+      const steps = kind === '?' ? [0, 4, 7] : kind === '!' ? [0, 7, 12] : [4, 2, 0]
+      const base = prof.base * (kind === '.' ? 1 : 1.06)
+      steps.forEach((st, i) => setTimeout(() => this.#voiceNote(prof, base * Math.pow(2, st / 12), 0.16, vol * (i === 2 ? 1 : 0.8), this._lastVowel || [800, 1250], i === 2), i * 70))
+      this._bIdx = 2
+    } catch (e) { /* ignore */ }
+  }
+
+  #voiceNote (prof, f, dur, vol, v, sparkle = false) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const t = ctx.currentTime
+    const out = ctx.createGain()
+    out.gain.setValueAtTime(0.0001, t)
+    out.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.15 * vol), t + 0.012)
+    out.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.1 * vol), t + dur * 0.55)
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    // voice body with a sliding attack and vibrato
+    const o = ctx.createOscillator(); o.type = prof.wave || 'triangle'
+    o.frequency.setValueAtTime(f * (prof.glide || 1.08), t)
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.035)
+    const vib = ctx.createOscillator(); vib.frequency.value = prof.vibrato || 6.5
+    const vg = ctx.createGain(); vg.gain.value = f * 0.018
+    vib.connect(vg).connect(o.frequency)
+    // vowel colour (soft formants) mixed with the dry tone
+    const mix = ctx.createGain()
+    const b = prof.bright || 1
+    v.forEach((fr, i) => {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fr * b; bp.Q.value = 4
+      const fg = ctx.createGain(); fg.gain.value = i ? 0.45 : 0.7
+      o.connect(bp).connect(fg).connect(mix)
+    })
+    const dry = ctx.createGain(); dry.gain.value = 0.55
+    o.connect(dry).connect(mix)
+    // sparkle: a quiet bell-like octave (and a fifth above for the magical characters)
+    const sp = ctx.createOscillator(); sp.type = 'sine'; sp.frequency.value = f * 2
+    const sg = ctx.createGain(); sg.gain.value = (prof.sparkle ?? 0.25) * (sparkle ? 1.6 : 1)
+    sp.connect(sg).connect(mix)
+    let sp2 = null
+    if ((prof.sparkle ?? 0) > 0.3) {
+      sp2 = ctx.createOscillator(); sp2.type = 'sine'; sp2.frequency.value = f * 3
+      const s2 = ctx.createGain(); s2.gain.value = 0.08
+      sp2.connect(s2).connect(mix)
+    }
+    if (prof.breathy) {
+      const n = ctx.createBufferSource(); n.buffer = this.noiseBuf
+      const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = v[1] * b; hp.Q.value = 2.5
+      const ng = ctx.createGain(); ng.gain.value = 0.2
+      n.connect(hp).connect(ng).connect(mix); n.start(t, Math.random()); n.stop(t + dur)
+    }
+    mix.connect(out)
+    out.connect(this.sfxBus)
+    // a touch more echo than other sounds: voices from far away
+    const wet = ctx.createGain(); wet.gain.value = prof.echo ?? 0.35
+    out.connect(wet).connect(this.reverb)
+    ;[o, vib, sp, sp2].forEach(x => { if (x) { x.start(t); x.stop(t + dur + 0.03) } })
+  }
+
+  /** freeze / unfreeze every sound (used by the pause screen) */
+  suspendAll () { try { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend() } catch (e) { /* ignore */ } }
+  resumeAll () { try { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume() } catch (e) { /* ignore */ } }
 
   dispose () {
     clearInterval(this.timer); clearInterval(this.ambTimer)

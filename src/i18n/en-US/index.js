@@ -52,12 +52,18 @@ export default {
     close: 'Close'
   },
   settings: {
+    voiceType: 'Kind of voice',
+    voiceVol: 'Voice volume',
+    voiceRate: 'Speaking speed',
+    voiceCast: 'Characters',
+    voiceAuto: 'Automatic',
+    voiceTry: 'Listen',
     voices: 'Character voices',
     voice_off: 'Off',
     voice_babble: 'Fairy-tale',
     voice_speech: 'Speech',
-    voiceHintOff: 'Dialogues are silent - text only.',
-    voiceHintBabble: 'Every character chatters in their own playful, made-up voice.',
+    voiceHintOff: 'Off - dialogues are text only. You can also switch voices on from any dialogue.',
+    voiceHintBabble: 'Every character sings their lines in their own fairy-tale voice - bright and tinkling, low and slow, whispery or echoing.',
     voiceHintSpeech: 'Lines are read aloud; every character has their own voice, pitch and tempo.',
     voiceHintNoSpeech: 'This device has no voice for this language yet, so the fairy-tale voices are used instead.',
     voiceSample: 'Hello! Can you hear me? This is my voice.',
@@ -102,7 +108,7 @@ export default {
     menu: 'Main menu',
     restartConfirm: 'Restart this world? Its mission will begin again.'
   },
-  dialog: { next: 'Continue', skip: 'Skip', close: 'Close', memory: 'A memory found' },
+  dialog: { voiceOn: 'Turn voices on', voiceOff: 'Turn voices off', voiceOnLabel: 'Voice on', voiceOffLabel: 'Voice off', next: 'Continue', skip: 'Skip', close: 'Close', memory: 'A memory found' },
   codex: {
     title: 'Codex of Memories',
     found: 'Memories found: {n} / {total}',
@@ -138,7 +144,7 @@ export default {
     'Echo of Candora - someone humming in a white tower.',
     'Echo of Lira - a girl who falls, laughs, and stands up again.'
   ],
-  speakersShort: { amaro: 'Amaro', ondo: 'Ondo', kai: 'Brother Kai', ysel: 'Ysel', tamsin: 'Tamsin', lira: 'Lira' },
+  speakersShort: { narrator: 'Narrator', amaro: 'Amaro', ondo: 'Ondo', kai: 'Brother Kai', ysel: 'Ysel', tamsin: 'Tamsin', lira: 'Lira' },
   speakers: {
     narrator: '',
     amaro: 'Amaro, the old poet',

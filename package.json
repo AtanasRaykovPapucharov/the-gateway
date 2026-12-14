@@ -17,6 +17,8 @@
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
     "@quasar/extras": "^2.1.0",
+    "@vercel/functions": "^4.0.0",
+    "jose": "^6.3.1",
     "pinia": "^4.1.0",
     "quasar": "^2.36.0",
     "simplex-noise": "^4.0.3",

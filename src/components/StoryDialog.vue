@@ -12,6 +12,10 @@
           <div class="foot">
             <div class="dots"><span v-for="(l, i) in lines" :key="i" :class="{ on: i === idx, past: i < idx }" /></div>
             <div class="btns">
+              <button class="voice-btn" :class="{ on: store.settings.voiceOn }" :aria-pressed="store.settings.voiceOn" :title="store.settings.voiceOn ? t('dialog.voiceOff') : t('dialog.voiceOn')" @pointerdown.stop @click.stop="toggleVoice">
+                <q-icon :name="store.settings.voiceOn ? 'record_voice_over' : 'voice_over_off'" />
+                <span>{{ store.settings.voiceOn ? t('dialog.voiceOnLabel') : t('dialog.voiceOffLabel') }}</span>
+              </button>
               <button class="g-btn ghost small" @pointerdown.stop @click.stop="finish">{{ t('dialog.skip') }}</button>
               <button class="g-btn primary small" @pointerdown.stop @click.stop="advance">{{ idx < lines.length - 1 || typing ? t('dialog.next') : t('dialog.close') }} <q-icon name="arrow_forward" /></button>
             </div>
@@ -29,7 +33,7 @@ import { audio } from '@/game/audio/AudioEngine'
 import { voice } from '@/game/audio/Voice'
 import { useGameStore } from '@/stores/game'
 
-const props = defineProps({ lines: { type: Array, default: null } })
+const props = defineProps({ lines: { type: Array, default: null }, frozen: Boolean })
 const emit = defineEmits(['done', 'line'])
 const { t, locale } = useI18n()
 const store = useGameStore()
@@ -56,43 +60,69 @@ const shown = computed(() => cur.value.t.slice(0, chars.value))
 const typing = computed(() => chars.value < cur.value.t.length)
 
 let letters = 0
+let spoken = false
+let babble = false
+/** a new line starts: reset the typewriter and (if on) speak it */
 function startTyping () {
   clearInterval(timer)
   chars.value = 0
   letters = 0
-  voice.setMode(store.settings.voice)
+  spoken = voice.speak(cur.value.t, cur.value.s, locale.value)
+  babble = !spoken && voice.babbling(locale.value)
+  if (props.frozen) voice.pause()
+  else runTyping()
+}
+/** (re)start the typewriter from where it is — also used after a pause */
+function runTyping () {
+  clearInterval(timer)
+  if (chars.value >= cur.value.t.length) return
   const speaker = cur.value.s
-  const spoken = voice.speak(cur.value.t, speaker, locale.value)
-  const babble = !spoken && voice.babbling(locale.value)
   timer = setInterval(() => {
     const from = chars.value
     chars.value = Math.min(cur.value.t.length, chars.value + 2)
     for (let i = from; i < chars.value; i++) {
       const ch = cur.value.t[i]
+      if (babble && '.!?…'.includes(ch) && cur.value.t[i - 1] && !'.!?…'.includes(cur.value.t[i - 1])) { voice.cadence(speaker, ch === '…' ? '.' : ch); letters = 0; continue }
       if (!/[\p{L}]/u.test(ch)) continue
       letters++
-      if (babble && letters % 3 === 1) voice.blip(speaker, ch)
+      if (babble && letters % 4 === 1) voice.blip(speaker, ch)
     }
-    if (!spoken && !babble && chars.value % 6 === 0) audio.sfx('type')
     if (chars.value >= cur.value.t.length) clearInterval(timer)
-  }, 28)
+  }, 28 / Math.max(0.5, voice.rate))
+}
+
+// everything stops while the game is paused (or a settings / codex window is open)
+watch(() => props.frozen, (f) => {
+  if (!props.lines) return
+  if (f) { clearInterval(timer); voice.pause() } else { voice.resume(); runTyping() }
+})
+
+function toggleVoice () {
+  const on = !store.settings.voiceOn
+  store.setSetting('voiceOn', on)
+  voice.configure(store.settings)
+  audio.sfx('click')
+  if (on) {
+    // read the current line aloud right away
+    spoken = voice.speak(cur.value.t, cur.value.s, locale.value)
+    babble = !spoken && voice.babbling(locale.value)
+  } else { spoken = false; babble = false }
 }
 
 function advance () {
-  if (!props.lines) return
+  if (!props.lines || props.frozen) return
   if (typing.value) { chars.value = cur.value.t.length; clearInterval(timer); return }
   audio.sfx('click')
   if (idx.value < props.lines.length - 1) { idx.value++; startTyping() } else finish()
 }
-function finish () { clearInterval(timer); voice.stop(); emit('done') }
+function finish () { if (props.frozen) return; clearInterval(timer); voice.stop(); emit('done') }
 
 watch(() => props.lines, (l) => { if (l && l.length) { idx.value = 0; audio.sfx('open'); startTyping() } }, { immediate: true })
 watch(() => props.lines && cur.value.s, (s) => { if (s) emit('line', s) }, { immediate: true })
 
 function onKey (e) {
-  if (!props.lines) return
+  if (!props.lines || props.frozen) return
   if (['Space', 'Enter', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); advance() }
-  if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish() }
 }
 onMounted(() => window.addEventListener('keydown', onKey, true))
 onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); voice.stop() })
@@ -116,5 +146,11 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true); clea
 .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
 .dots { display: flex; gap: 6px; span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.22); transition: all .3s;
   &.past { background: rgba(255,255,255,.5); } &.on { background: var(--sc); width: 20px; border-radius: 4px; } } }
-.btns { display: flex; gap: 8px; margin-left: auto; }
+.btns { display: flex; gap: 8px; margin-left: auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.voice-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  font: 700 12.5px var(--sans); color: var(--ink-dim); background: rgba(255, 255, 255, .06); border: 1px dashed rgba(255, 255, 255, .25); transition: all .2s;
+  .q-icon { font-size: 18px; }
+  &:hover { color: var(--ink); border-color: rgba(255, 220, 160, .6); }
+  &.on { color: #2a1440; border: 1px solid transparent; background: linear-gradient(135deg, #7affc8, #9ad8ff); box-shadow: 0 0 16px rgba(122, 255, 200, .35); } }
+@media (max-width: 520px) { .voice-btn span { display: none; } .voice-btn { padding: 6px 10px; } }
 </style>

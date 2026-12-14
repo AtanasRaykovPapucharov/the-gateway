@@ -5,7 +5,8 @@
 
     <div class="top">
       <button class="icon-btn" :aria-label="t('controls.title')" @click.stop="open('controls')"><q-icon name="sports_esports" /></button>
-      <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" @click.stop="wake(); toggleMute()"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
+      <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" :title="t(muted ? 'hud.unmute' : 'hud.mute')" @click.stop="wake(); toggleMute()"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
+      <button class="icon-btn" :aria-label="t('menu.settings')" :title="t('menu.settings')" @click.stop="open('settings')"><q-icon name="tune" /></button>
       <LangSwitch />
     </div>
 
@@ -23,7 +24,6 @@
         <div class="row-btns">
           <button class="g-btn" @click="open('worlds')" @mouseenter="hover"><q-icon name="public" /> {{ t('menu.worlds') }}</button>
           <button class="g-btn" @click="open('codex')" @mouseenter="hover"><q-icon name="auto_stories" /> {{ t('menu.codex') }}</button>
-          <button class="g-btn" @click="open('settings')" @mouseenter="hover"><q-icon name="tune" /> {{ t('menu.settings') }}</button>
         </div>
       </div>
     </div>

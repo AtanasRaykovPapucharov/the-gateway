@@ -2,7 +2,7 @@
   <div class="play" :class="{ touch }">
     <canvas ref="canvas" class="view" tabindex="0" />
 
-    <HudOverlay v-if="ready" :show-controls="showControls" :touch="touch" @pause="openPause" @codex="openCodex" @controls="openControls" />
+    <HudOverlay v-if="ready" :touch="touch" :paused-now="paused" @pause="togglePause" @codex="openCodex" @controls="openControls" @settings="openSettings" />
     <TouchControls v-if="touch && ready" @stick="(x, y) => game?.input.setJoystick(x, y)" @jump="game?.input.pressJump()" />
 
     <!-- world title card -->
@@ -43,9 +43,6 @@
         <div class="pause glass">
           <h2 class="serif">{{ t('pause.title') }}</h2>
           <button class="g-btn primary" @click="closePause"><q-icon name="play_arrow" /> {{ t('pause.resume') }}</button>
-          <button class="g-btn" @click="openCodex"><q-icon name="auto_stories" /> {{ t('menu.codex') }}</button>
-          <button class="g-btn" @click="settingsOpen = true"><q-icon name="tune" /> {{ t('menu.settings') }}</button>
-          <button class="g-btn" @click="openControls"><q-icon name="sports_esports" /> {{ t('controls.title') }}</button>
           <button class="g-btn" @click="unstuck"><q-icon name="my_location" /> {{ t('pause.unstuck') }}</button>
           <button class="g-btn" @click="restartWorld"><q-icon name="restart_alt" /> {{ t('pause.restart') }}</button>
           <button class="g-btn ghost" @click="toMenu"><q-icon name="home" /> {{ t('pause.menu') }}</button>
@@ -53,7 +50,7 @@
       </div>
     </Transition>
 
-    <StoryDialog :lines="story" @done="storyDone" @line="onLine" />
+    <StoryDialog :lines="story" :frozen="storyFrozen" @done="storyDone" @line="onLine" />
 
     <!-- talk prompt -->
     <Transition name="rise">
@@ -115,13 +112,21 @@ const codexOpen = ref(false)
 const controlsOpen = ref(false)
 const worldsOpen = ref(false)
 const ending = ref(false)
-const showControls = ref(false)
 const blockers = reactive(new Set())
+// a story dialogue freezes whenever anything else is on top of it (pause, settings, codex…)
+const storyFrozen = computed(() => [...blockers].some(k => k !== 'story'))
 const nearNpc = ref(null)
 const flyers = ref([])
 let speaker = 'narrator'
 let flyId = 0
-const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const sleep = async (ms) => {
+  // game time: the countdown only runs while the game isn't paused
+  let left = ms
+  while (left > 0) {
+    await new Promise(r => setTimeout(r, Math.min(100, left)))
+    if (!paused.value) left -= 100
+  }
+}
 let alive = true
 
 const warpStyle = computed(() => {
@@ -144,6 +149,8 @@ function sync () {
   audio.duck(blockers.has('story') || blockers.has('lore') || blockers.has('pause'))
 }
 watch(settingsOpen, v => v ? block('settings') : unblock('settings'))
+const overlayOpen = computed(() => ['pause', 'settings', 'codex', 'controls', 'worlds'].some(k => blockers.has(k)))
+watch(overlayOpen, f => { if (!story.value && lore.value) { if (f) voice.pause(); else voice.resume() } })
 watch(codexOpen, v => v ? block('codex') : unblock('codex'))
 watch(controlsOpen, v => v ? block('controls') : unblock('controls'))
 watch(worldsOpen, v => v ? block('worlds') : unblock('worlds'))
@@ -206,10 +213,6 @@ async function beginWorld (index) {
     store.markIntro(index)
     ;(WORLDS[index].npcs || []).filter(n => n.leaveAfterIntro).forEach(n => game?.npcLeave(n.id))
   }
-  if (index === 0 || touch) {
-    showControls.value = true
-    setTimeout(() => { showControls.value = false }, 14000)
-  }
 }
 
 function startWorld (index) {
@@ -269,7 +272,6 @@ function wire () {
     const l = tm('worlds')[world].lore[index]
     lore.value = { title: rt(l.title), text: rt(l.text) }
     block('lore')
-    voice.setMode(store.settings.voice)
     voice.speak(lore.value.title + '. ' + lore.value.text, 'narrator', locale.value)
   })
   game.on('toast', ({ key }) => toast(t(key)))
@@ -281,8 +283,24 @@ function wire () {
 }
 
 function closeLore () { voice.stop(); lore.value = null; unblock('lore') }
-function openPause () { if (story.value || ending.value) return; audio.sfx('click'); paused.value = true; block('pause') }
-function closePause () { audio.sfx('click'); paused.value = false; unblock('pause') }
+function openPause () {
+  if (ending.value || paused.value) return
+  audio.sfx('click')
+  paused.value = true
+  block('pause')
+  voice.pause()
+  setTimeout(() => { if (paused.value) audio.suspendAll() }, 120) // let the click finish, then silence everything
+}
+function closePause () {
+  if (!paused.value) return
+  audio.resumeAll()
+  paused.value = false
+  unblock('pause')
+  if (!storyFrozen.value) voice.resume()
+  audio.sfx('click')
+}
+function togglePause () { if (paused.value) closePause(); else openPause() }
+function openSettings () { audio.sfx('click'); settingsOpen.value = true }
 function openCodex () { audio.sfx('click'); codexOpen.value = true }
 function openControls () { audio.sfx('click'); controlsOpen.value = true }
 function unstuck () { game.returnToSafety(); closePause() }
@@ -301,8 +319,7 @@ function toMenu () { audio.sfx('click'); router.push('/') }
 function onKey (e) {
   if (e.code === 'KeyE' && nearNpc.value && !story.value && !blockers.size) { talk(); return }
   if (e.code === 'Escape' || e.code === 'KeyP') {
-    if (story.value) return
-    if (lore.value) { closeLore(); return }
+    if (lore.value && !paused.value) { closeLore(); return }
     if (settingsOpen.value || codexOpen.value || controlsOpen.value) return
     if (paused.value) closePause(); else openPause()
   }
@@ -388,6 +405,7 @@ onBeforeUnmount(() => {
   20% { transform: translate(-50%, -110%) scale(1.5); opacity: 1; }
   100% { transform: translate(calc(50vw - 100px), calc(-56vh + 36px)) scale(.45); opacity: .9; } }
 
+.pause-wrap { z-index: 3050 !important; }
 .lore-wrap, .pause-wrap { position: absolute; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(8, 4, 24, .5); backdrop-filter: blur(4px); padding: 16px; }
 .lore { width: min(520px, 94vw); padding: 24px 26px 20px; text-align: center; border-color: rgba(255, 230, 190, .45);
   background: linear-gradient(160deg, rgba(60, 36, 110, .8), rgba(24, 14, 54, .9));
