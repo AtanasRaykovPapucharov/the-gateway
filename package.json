@@ -1,7 +1,7 @@
 {
   "name": "the-gateway",
   "version": "1.0.0",
-  "description": "The Gateway / Порталът - a 3D journey through portals",
+  "description": "Цветно нискополигонално 3D приключение през скрити портали и седем приказни свята. Във всеки свят изпълни мисията и следвай резонанса до скрития портал.",
   "productName": "The Gateway",
   "private": true,
   "type": "module",
