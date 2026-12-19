@@ -16,8 +16,12 @@
 //   SUPABASE_ANON_KEY  – (по желание) публичният anon ключ (същият като QCLI_SUPABASE_ANON_KEY на хъба)
 //                        С тези две пазачът пита хъба дали книгата е „без вход“ (Админ → Настройки →
 //                        „Достъп до книгите“) и тогава я пуска свободно. Без тях – винаги иска вход.
+//   GBH_CANONICAL_REDIRECT – (по желание) "false" изключва пренасочването от служебния адрес (виж 0. по-долу)
 //
 // Как работи:
+//   0. С BOOK_PUBLIC_URL: който отвори книгата направо на служебния адрес (напр. https://vanda-wild.vercel.app/…),
+//      се пренасочва към публичния (https://gamebookhub.com/vandawild/…) – и при книгите „без вход“.
+//      Отворена през хъба, книгата получава x-forwarded-host: gamebookhub.com и не се пренасочва.
 //   1. Хъбът праща потребителя към  https://книга/?gbh_token=<JWT, 2 мин>
 //   2. Тук проверяваме подписа и поставяме HttpOnly бисквитка gbh_session
 //      (валидна докато е валиден абонаментът/пробният период, макс. 12 ч.)
@@ -105,7 +109,43 @@ export default async function middleware(request) {
   }
 }
 
+// 0) служебен адрес (*.vercel.app) → публичният адрес на книгата в хъба
+const LOOP_MARK = 'gbh_c'
+function canonicalRedirect(request) {
+  const pub = envUrl('BOOK_PUBLIC_URL')
+  if (!pub || process.env.GBH_CANONICAL_REDIRECT === 'false' || process.env.VERCEL_ENV === 'preview') return null
+  if (!isPageRequest(request)) return null // файловете (JS, CSS, картинки) се отдават и така
+  const url = new URL(request.url)
+  const h = request.headers
+  // при rewrite от хъба Vercel праща оригиналния адрес в x-forwarded-host
+  const seen = String(h.get('x-forwarded-host') || h.get('host') || url.host).split(',')[0].trim().toLowerCase()
+  const pubHost = new URL(pub).host.toLowerCase()
+  if (seen === pubHost || !seen.endsWith('.vercel.app')) return null
+  // защита от цикъл: ако вече сме пренасочили веднъж и пак сме тук, хъбът не праща x-forwarded-host
+  if (url.searchParams.has(LOOP_MARK)) {
+    console.warn(`[book-guard] canonical redirect skipped – request via ${seen} came back (x-forwarded-host missing?). Set GBH_CANONICAL_REDIRECT=false.`)
+    return null
+  }
+  url.searchParams.set(LOOP_MARK, '1')
+  return new Response(null, { status: 302, headers: { Location: `${pub}${url.pathname}${url.search}`, 'Cache-Control': 'no-store' } })
+}
+
+/** махаме маркера gbh_c от адреса (идва само от горното пренасочване) */
+function stripLoopMark(request) {
+  const url = new URL(request.url)
+  if (!isPageRequest(request) || !url.searchParams.has(LOOP_MARK)) return null
+  const h = request.headers
+  const seen = String(h.get('x-forwarded-host') || h.get('host') || url.host).split(',')[0].trim().toLowerCase()
+  if (seen.endsWith('.vercel.app')) return null // пак сме на служебния адрес – оставяме, за да не се завърти цикъл
+  url.searchParams.delete(LOOP_MARK)
+  const pub = envUrl('BOOK_PUBLIC_URL')
+  return new Response(null, { status: 302, headers: { Location: pub ? `${pub}${url.pathname}${url.search}` : url.toString(), 'Cache-Control': 'no-store' } })
+}
+
 async function guard(request) {
+  const canon = canonicalRedirect(request) || stripLoopMark(request)
+  if (canon) return canon
+
   if (process.env.GBH_GUARD_DISABLED === 'true') {
     // пазачът е изключен (Preview) – но пропускът от хъба пак не остава в адреса
     const u = new URL(request.url)
