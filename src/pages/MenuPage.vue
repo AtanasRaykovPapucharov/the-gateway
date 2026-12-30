@@ -3,6 +3,8 @@
     <canvas ref="canvas" class="bg" />
     <div class="vignette" />
 
+    <!-- обратно към Game Book Hub – горе вляво (вдясно са бутоните на играта) -->
+    <gbh-hub-link floating corner="tl" to="games" @pointerdown.stop></gbh-hub-link>
     <div class="top">
       <button class="icon-btn" :aria-label="t('controls.title')" @click.stop="open('controls')"><q-icon name="sports_esports" /></button>
       <button class="icon-btn" :aria-label="t(muted ? 'hud.unmute' : 'hud.mute')" :title="t(muted ? 'hud.unmute' : 'hud.mute')" @click.stop="wake(); toggleMute()"><q-icon :name="muted ? 'volume_off' : 'volume_up'" /></button>
